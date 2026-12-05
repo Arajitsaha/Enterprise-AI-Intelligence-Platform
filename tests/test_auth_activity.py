@@ -7,6 +7,7 @@ from src import auth, activity, db
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("AUTH_DEV_SHOW_CODES", "1")
+    monkeypatch.setenv("REQUIRE_EMAIL_VERIFICATION", "true")
     monkeypatch.delenv("SMTP_HOST", raising=False)
     monkeypatch.setenv("APP_TIMEZONE", "UTC")
     db._initialised.clear()
@@ -140,3 +141,11 @@ def test_activity_is_per_user_and_counts_real_events():
     assert activity.recent_activity(a, 3)[0]["label"] == "Generated a document"
     empty = activity.summary(99)
     assert empty["queries"] == 0 and empty["success_rate"] is None
+
+
+def test_register_without_verification(monkeypatch):
+    monkeypatch.setenv("REQUIRE_EMAIL_VERIFICATION", "false")
+    monkeypatch.delenv("AUTH_DEV_SHOW_CODES")
+    res = auth.register_user("Bob", "bob@example.com", "Passw0rd!", "Passw0rd!")
+    assert res["verified"] is True
+    assert auth.login("bob@example.com", "Passw0rd!")["name"] == "Bob"

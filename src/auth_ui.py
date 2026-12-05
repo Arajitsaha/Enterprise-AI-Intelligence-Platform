@@ -66,14 +66,17 @@ def _login():
             st.rerun()
         except auth.AuthError as exc:
             st.error(str(exc))
-    c1, c2 = st.columns(2)
-    c1.button("Forgot password?", on_click=_go, args=("forgot",), **stretch(st.button))
-    c2.button("Create account", on_click=_go, args=("register",), **stretch(st.button))
+    if auth.delivery_available():
+        c1, c2 = st.columns(2)
+        c1.button("Forgot password?", on_click=_go, args=("forgot",), **stretch(st.button))
+        c2.button("Create account", on_click=_go, args=("register",), **stretch(st.button))
+    else:  # password reset needs email, so hide it until SMTP is configured
+        st.button("Create account", on_click=_go, args=("register",), **stretch(st.button))
 
 
 def _register():
     st.markdown("### Create your account")
-    st.caption("We'll email a 6-digit code to verify your address")
+    st.caption("We'll email a 6-digit code to verify your address" if auth.require_verification() else "Just your name, email and a password")
     with st.form("register_form"):
         name = st.text_input("Full name")
         email = st.text_input("Email", placeholder="you@company.com")
@@ -83,6 +86,9 @@ def _register():
     if submit:
         try:
             res = auth.register_user(name, email, password, confirm)
+            if res.get("verified"):
+                _go("login", auth_flash="Account created. Please sign in.")
+                st.rerun()
             _go("verify", auth_email=res["email"], auth_dev_code=res["dev_code"],
                 auth_flash="Account created. Enter the code we emailed you.")
             st.rerun()

@@ -108,6 +108,11 @@ def dev_mode() -> bool:
     return get_bool("AUTH_DEV_SHOW_CODES", False)
 
 
+def require_verification() -> bool:
+    """Email-code verification is OFF unless REQUIRE_EMAIL_VERIFICATION=true."""
+    return get_bool("REQUIRE_EMAIL_VERIFICATION", False)
+
+
 def delivery_available() -> bool:
     return mailer.is_configured() or dev_mode()
 
@@ -198,7 +203,9 @@ def register_user(name: str, email: str, password: str, confirm: str) -> dict:
     validate_password(password)
     if password != confirm:
         raise AuthError("Passwords do not match.")
-    _ensure_delivery_possible()
+    verify_needed = require_verification()
+    if verify_needed:
+        _ensure_delivery_possible()
 
     with connect() as conn:
         row = conn.execute("SELECT id, is_verified FROM users WHERE email=?", (email,)).fetchone()
@@ -207,13 +214,16 @@ def register_user(name: str, email: str, password: str, confirm: str) -> dict:
         pw_hash = hash_password(password)
         if row:  # unverified earlier attempt: let them retry with new details
             user_id = row["id"]
-            conn.execute("UPDATE users SET name=?, password_hash=? WHERE id=?", (name, pw_hash, user_id))
+            conn.execute("UPDATE users SET name=?, password_hash=?, is_verified=? WHERE id=?",
+                         (name, pw_hash, 0 if verify_needed else 1, user_id))
         else:
             cur = conn.execute(
-                "INSERT INTO users (email, name, password_hash, created_at) VALUES (?,?,?,?)",
-                (email, name, pw_hash, _iso(_now())))
+                "INSERT INTO users (email, name, password_hash, is_verified, created_at) VALUES (?,?,?,?,?)",
+                (email, name, pw_hash, 0 if verify_needed else 1, _iso(_now())))
             user_id = cur.lastrowid
-    return {"email": email, "dev_code": _issue_and_send(user_id, email, name, "verify")}
+    if not verify_needed:
+        return {"email": email, "dev_code": None, "verified": True}
+    return {"email": email, "dev_code": _issue_and_send(user_id, email, name, "verify"), "verified": False}
 
 
 def verify_email(email: str, code: str) -> None:
@@ -255,7 +265,7 @@ def login(email: str, password: str) -> dict:
             else:
                 conn.execute("UPDATE users SET failed_attempts=? WHERE id=?", (fails, user["id"]))
                 error = "Invalid email or password."
-        elif not user["is_verified"]:
+        elif not user["is_verified"] and require_verification():
             unverified = True
         else:
             conn.execute("UPDATE users SET failed_attempts=0, locked_until=NULL, last_login_at=? WHERE id=?",

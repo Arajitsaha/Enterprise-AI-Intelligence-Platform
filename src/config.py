@@ -26,12 +26,12 @@ def get_setting(name: str, default=None):
     _load_dotenv()
     value = os.getenv(name)
     if value not in (None, ""):
-        return value
+        return value.strip()
     try:
         import streamlit as st
         secret = st.secrets.get(name)
         if secret not in (None, ""):
-            return str(secret)
+            return str(secret).strip()
     except Exception:
         pass
     return default

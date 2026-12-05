@@ -8,7 +8,7 @@ MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
 def _proxy_config():
     url = os.getenv("OLLAMA_PROXY_URL")
-    token = os.getenv("OLLAMA_PROXY_TOKEN")
+    token = (os.getenv("OLLAMA_PROXY_TOKEN") or "").strip() or None
     try:
         url = url or st.secrets.get("OLLAMA_PROXY_URL")
         token = token or st.secrets.get("OLLAMA_PROXY_TOKEN")
@@ -22,7 +22,7 @@ def _call_model(messages):
     if proxy_url and proxy_token:
         response = httpx.post(
             f"{proxy_url.rstrip('/')}/api/chat",
-            headers={"Authorization": f"Bearer {proxy_token}"},
+            headers={"Authorization": f"Bearer {proxy_token}", "ngrok-skip-browser-warning": "true"},
             json={
                 "model": MODEL,
                 "messages": messages,

@@ -3,7 +3,7 @@ from pathlib import Path
 import shutil
 import uuid
 from src.ingestion import ingest_pdf
-from src.rag_engine import answer_question
+from src.rag_engine import answer_question_stream
 from src.vector_store import list_documents
 from src.ui import apply_theme, require_login, render_sidebar, page_header, clean_name
 from src.activity import track, MODULE_ASSISTANT
@@ -52,15 +52,14 @@ if question:
     with st.chat_message("user"):
         st.markdown(question)
     with st.chat_message("assistant"):
-        with st.spinner("Searching documents and asking the local model…"):
-            try:
-                with track(user["id"], MODULE_ASSISTANT, "rag_question"):
-                    result = answer_question(question, user_id=UID)
-                st.markdown(result["answer"])
-                if result.get("sources"):
-                    with st.expander("Retrieved sources"):
-                        for source in result["sources"]:
-                            st.write(f"- {clean_name(source['document_name'])} (chunk {source['chunk_index']})")
-                st.session_state.messages.append({"role": "assistant", "content": result["answer"]})
-            except Exception as exc:
-                st.error(f"Request failed: {exc}")
+        try:
+            with track(user["id"], MODULE_ASSISTANT, "rag_question"):
+                stream, sources = answer_question_stream(question, user_id=UID)
+                answer = st.write_stream(stream)
+            if sources:
+                with st.expander("Retrieved sources"):
+                    for source in sources:
+                        st.write(f"- {clean_name(source['document_name'])} (chunk {source['chunk_index']})")
+            st.session_state.messages.append({"role": "assistant", "content": answer})
+        except Exception as exc:
+            st.error(f"Request failed: {exc}")
