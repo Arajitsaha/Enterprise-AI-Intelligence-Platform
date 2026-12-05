@@ -9,5 +9,10 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 pytest>=8.0
 pdfplumber
+python-docx
+python-pptx
 reportlab
 httpx
+plotly>=5.24
+pandas
+tzdata

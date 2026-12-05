@@ -8,3 +8,6 @@ data/pdfs/*
 !data/pdfs/.gitkeep
 vector_db/
 .streamlit/secrets.toml
+
+data/*.db
+data/*.db-*

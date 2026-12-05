@@ -3,10 +3,14 @@ from src.resume_parser import extract_resume_text
 from src.resume_agent import tailor_resume, generate_cover_letter
 from src.resume_templates import RESUME_TEMPLATES
 from src.resume_pdf import create_resume_pdf
+from src.ui import apply_theme, require_login, render_sidebar, page_header
+from src.activity import track, log_event, MODULE_RESUME
 
 st.set_page_config(page_title="AI Resume Studio", page_icon="📄", layout="wide")
-st.title("📄 AI Resume Studio")
-st.caption("Tailor your resume to a job description, choose a design, preview, and export PDF.")
+apply_theme()
+user = require_login()
+render_sidebar(user)
+page_header("📝", "AI Resume Studio", "Tailor your resume to a job description, choose a design, preview, and export PDF.")
 
 with st.sidebar:
     st.header("Resume design")
@@ -39,9 +43,11 @@ if generate:
         try:
             with st.spinner("Extracting resume and tailoring it with AI..."):
                 resume_text = extract_resume_text(uploaded_pdf.getvalue())
-                tailored = tailor_resume(resume_text, job_description)
-                pdf_bytes = create_resume_pdf(tailored, template)
-                cover_letter = generate_cover_letter(resume_text, job_description)
+                log_event(user["id"], MODULE_RESUME, "resume_parsed", kind="document", doc_type="PDF")
+                with track(user["id"], MODULE_RESUME, "resume_generated"):
+                    tailored = tailor_resume(resume_text, job_description)
+                    pdf_bytes = create_resume_pdf(tailored, template)
+                    cover_letter = generate_cover_letter(resume_text, job_description)
 
             st.session_state["resume_tailored_data"] = tailored
             st.session_state["resume_pdf_bytes"] = pdf_bytes

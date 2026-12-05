@@ -22,27 +22,30 @@ def get_collection():
         )
     return _collection
 
-def add_chunks(chunks: list[str], document_name: str, document_id: str):
+def add_chunks(chunks: list[str], document_name: str, document_id: str, user_id: str | None = None):
     if not chunks:
         return 0
     collection = get_collection()
     embeddings = embed_texts(chunks)
     ids = [f"{document_id}_{i}" for i in range(len(chunks))]
     metadatas = [
-        {"document_name": document_name, "document_id": document_id, "chunk_index": i}
+        {"document_name": document_name, "document_id": document_id, "chunk_index": i, "user_id": user_id or ""}
         for i in range(len(chunks))
     ]
     # Upsert makes re-ingesting a document id safe.
     collection.upsert(ids=ids, documents=chunks, embeddings=embeddings, metadatas=metadatas)
     return len(chunks)
 
-def search_chunks(query: str, top_k: int = 4) -> list[dict]:
+def search_chunks(query: str, top_k: int = 4, user_id: str | None = None) -> list[dict]:
     collection = get_collection()
-    if collection.count() == 0:
+    where = {"user_id": user_id} if user_id else None
+    available = len(collection.get(where=where, include=[])["ids"]) if where else collection.count()
+    if available == 0:
         return []
     result = collection.query(
         query_embeddings=[embed_query(query)],
-        n_results=min(max(1, top_k), collection.count()),
+        n_results=min(max(1, top_k), available),
+        where=where,
         include=["documents", "metadatas", "distances"]
     )
     items = []
@@ -53,9 +56,9 @@ def search_chunks(query: str, top_k: int = 4) -> list[dict]:
         items.append({"text": doc, "metadata": meta or {}, "distance": distance})
     return items
 
-def list_documents() -> list[str]:
+def list_documents(user_id: str | None = None) -> list[str]:
     collection = get_collection()
-    rows = collection.get(include=["metadatas"])
+    rows = collection.get(where={"user_id": user_id} if user_id else None, include=["metadatas"])
     names = sorted({
         metadata.get("document_name", "")
         for metadata in (rows.get("metadatas") or [])

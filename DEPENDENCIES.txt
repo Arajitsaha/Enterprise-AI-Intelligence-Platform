@@ -1,0 +1,1 @@
+Add if missing in requirements.txt:\npython-docx\npython-pptx\npypdf\n
