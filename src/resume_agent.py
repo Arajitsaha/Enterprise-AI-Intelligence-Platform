@@ -29,7 +29,7 @@ def _call_model(messages):
                 "stream": False,
                 "options": {"temperature": 0.2},
             },
-            timeout=180.0,
+            timeout=1800.0,
         )
         response.raise_for_status()
         return response.json()["message"]["content"]
@@ -39,7 +39,7 @@ def _call_model(messages):
     result = ollama.chat(
         model=MODEL,
         messages=messages,
-        options={"temperature": 0.2},
+        options={"temperature": 0.2,"num_predict": 2400,},
     )
     return result["message"]["content"]
 
