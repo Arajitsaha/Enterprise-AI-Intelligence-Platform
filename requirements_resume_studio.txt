@@ -1,0 +1,5 @@
+pdfplumber
+reportlab
+httpx
+ollama
+streamlit
