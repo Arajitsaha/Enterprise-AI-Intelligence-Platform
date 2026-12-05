@@ -30,7 +30,7 @@ def get_ollama_client():
             headers={
                 "Authorization": f"Bearer {proxy_token}"
             },
-            timeout=180
+            timeout=1800
         )
 
     # Local development: use local Ollama
