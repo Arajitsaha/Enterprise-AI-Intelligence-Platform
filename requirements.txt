@@ -1,0 +1,10 @@
+pypdf>=5.0
+chromadb>=1.0
+sentence-transformers>=3.0
+torch
+ollama>=0.4
+streamlit>=1.40
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pytest>=8.0
