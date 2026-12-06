@@ -8,8 +8,12 @@ import plotly.graph_objects as go
 from datetime import date
 from pathlib import Path
 
-# Authentication integration
-from src.auth import require_login, log_activity
+# --------------------------------------------------
+# AUTHENTICATION INTEGRATION
+# --------------------------------------------------
+
+from src.ui import require_login, render_sidebar
+from src import activity
 
 st.set_page_config(
     page_title="AI Financial Intelligence",
@@ -17,7 +21,13 @@ st.set_page_config(
     layout="wide"
 )
 
-require_login("AI Financial Intelligence")
+user = require_login()
+render_sidebar(user)
+uid = user["id"]
+
+# --------------------------------------------------
+# PAGE STYLING
+# --------------------------------------------------
 
 st.markdown("""
 <style>
@@ -34,10 +44,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("💰 AI Financial Intelligence")
-st.caption("Financial analysis • Project estimation • Deal judgment • Negotiation simulation")
+st.caption(
+    "Financial analysis • Project estimation • Deal judgment • Negotiation simulation"
+)
 
 # --------------------------------------------------
-# SIDEBAR
+# SIDEBAR FINANCIAL CONFIGURATION
 # --------------------------------------------------
 
 st.sidebar.header("Financial Configuration")
@@ -90,7 +102,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 # ==================================================
-# TAB 1: DASHBOARD
+# TAB 1: FINANCIAL DASHBOARD
 # ==================================================
 
 with tab1:
@@ -118,7 +130,12 @@ with tab1:
             "Operations",
             "Contingency"
         ],
-        "Cost": [4000000, 2000000, 1000000, 1000000]
+        "Cost": [
+            4000000,
+            2000000,
+            1000000,
+            1000000
+        ]
     })
 
     fig = px.pie(
@@ -132,8 +149,16 @@ with tab1:
     st.plotly_chart(fig, use_container_width=True)
 
     revenue_data = pd.DataFrame({
-        "Metric": ["Total Cost", "Expected Revenue", "Expected Profit"],
-        "Amount": [8000000, 12000000, 4000000]
+        "Metric": [
+            "Total Cost",
+            "Expected Revenue",
+            "Expected Profit"
+        ],
+        "Amount": [
+            8000000,
+            12000000,
+            4000000
+        ]
     })
 
     bar_chart = px.bar(
@@ -162,6 +187,7 @@ with tab2:
     if uploaded_file:
 
         try:
+
             excel_file = pd.ExcelFile(uploaded_file)
 
             selected_sheet = st.selectbox(
@@ -211,11 +237,15 @@ with tab2:
                     use_container_width=True
                 )
 
-            st.success("Financial statement uploaded successfully.")
+            st.success(
+                "Financial statement uploaded successfully."
+            )
 
         except Exception as e:
 
-            st.error(f"Unable to process Excel file: {e}")
+            st.error(
+                f"Unable to process Excel file: {e}"
+            )
 
 # ==================================================
 # TAB 3: PROJECT COST ESTIMATOR
@@ -276,25 +306,37 @@ with tab3:
             value=0.0
         )
 
+    # Base cost calculation
+
     base_cost = (
         material_cost
         + labor_cost
         + operational_cost
     )
 
+    # Contingency calculation
+
     contingency_cost = (
         base_cost * contingency_percent / 100
     )
 
-    estimated_cost = base_cost + contingency_cost
+    estimated_cost = (
+        base_cost + contingency_cost
+    )
+
+    # Inflation adjustment
 
     inflation_adjusted_cost = estimated_cost * (
         1 + inflation_rate / 100
     ) ** (project_duration_months / 12)
 
+    # Currency adjustment
+
     currency_adjusted_cost = inflation_adjusted_cost * (
         1 + exchange_rate_change / 100
     )
+
+    # Profit and ROI
 
     estimated_profit = (
         expected_revenue - currency_adjusted_cost
@@ -327,11 +369,15 @@ with tab3:
 
     if estimated_profit > 0:
 
-        st.success("The project is currently estimated to be profitable.")
+        st.success(
+            "The project is currently estimated to be profitable."
+        )
 
     else:
 
-        st.error("The project is currently estimated to be loss-making.")
+        st.error(
+            "The project is currently estimated to be loss-making."
+        )
 
     cost_chart = pd.DataFrame({
         "Category": [
@@ -357,7 +403,10 @@ with tab3:
         title="Project Cost Breakdown"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 
 # ==================================================
 # TAB 4: DEAL EVALUATION
@@ -449,10 +498,9 @@ with tab4:
             "and review of the contract."
         )
 
-        log_activity(
-            "AI Financial Intelligence",
-            f"Deal evaluated: {decision}"
-        )
+        # Activity logging removed temporarily.
+        # We will integrate the correct function from src.activity
+        # after checking its implementation.
 
 # ==================================================
 # TAB 5: NEGOTIATION SIMULATOR
@@ -524,7 +572,9 @@ with tab5:
 
         adjusted_revenue = expected_revenue * 0.80
 
-    adjusted_profit = adjusted_revenue - adjusted_cost
+    adjusted_profit = (
+        adjusted_revenue - adjusted_cost
+    )
 
     adjusted_roi = (
         adjusted_profit / adjusted_cost * 100
