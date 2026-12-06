@@ -93,12 +93,13 @@ project_duration_months = st.sidebar.number_input(
 # TABS
 # --------------------------------------------------
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📊 Financial Dashboard",
     "📁 Balance Sheet Analyzer",
     "🧮 Project Cost Estimator",
     "🤖 Deal Evaluation",
-    "🤝 Negotiation Simulator"
+    "🤝 Negotiation Simulator",
+    "💬 AI Financial Chat"
 ])
 
 # ==================================================
@@ -646,3 +647,185 @@ with tab5:
     st.caption(
         "Scenario outputs are estimates and depend on the inputs provided."
     )
+
+# ==================================================
+# TAB 6: GEMINI AI FINANCIAL CHAT
+# ==================================================
+
+with tab6:
+
+    st.subheader("💬 Gemini AI Financial Assistant")
+
+    st.caption(
+        "Ask questions about project revenue, salary, costs, "
+        "profit/loss, ROI, financial statements, and negotiation."
+    )
+
+    # Initialize chat history
+    if "financial_chat_history" not in st.session_state:
+        st.session_state.financial_chat_history = []
+
+    # Configure Gemini
+    try:
+        api_key = st.secrets["GEMINI_API_KEY"]
+
+        client = genai.Client(
+            api_key=api_key
+        )
+
+    except Exception as e:
+
+        st.error(
+            "Gemini API key is missing or invalid. "
+            "Check your .streamlit/secrets.toml file."
+        )
+
+        st.stop()
+
+    # Project context from existing estimator
+    financial_context = f"""
+    PROJECT FINANCIAL CONTEXT
+
+    Project Name: {project_name}
+    Country: {country}
+    Reporting Currency: {reporting_currency}
+    Project Start Date: {project_start_date}
+    Project Duration: {project_duration_months} months
+
+    CURRENT PROJECT COST ESTIMATOR VALUES
+
+    Material Cost: {material_cost:,.2f} {reporting_currency}
+    Labor Cost: {labor_cost:,.2f} {reporting_currency}
+    Operational Cost: {operational_cost:,.2f} {reporting_currency}
+
+    Contingency Percentage: {contingency_percent}%
+    Contingency Cost: {contingency_cost:,.2f} {reporting_currency}
+
+    Base Cost: {base_cost:,.2f} {reporting_currency}
+    Estimated Cost Before Inflation: {estimated_cost:,.2f} {reporting_currency}
+
+    Inflation Rate: {inflation_rate}%
+    Currency Change: {exchange_rate_change}%
+
+    Inflation Adjusted Cost: {inflation_adjusted_cost:,.2f} {reporting_currency}
+    Currency Adjusted Total Cost: {currency_adjusted_cost:,.2f} {reporting_currency}
+
+    Expected Revenue: {expected_revenue:,.2f} {reporting_currency}
+    Estimated Profit or Loss: {estimated_profit:,.2f} {reporting_currency}
+    Estimated ROI: {roi:.2f}%
+
+    PROFIT INTERPRETATION
+
+    If estimated profit is positive, the project is profitable.
+    If estimated profit is negative, the project is loss-making.
+    """
+
+    # Chat history display
+    for message in st.session_state.financial_chat_history:
+
+        with st.chat_message(message["role"]):
+
+            st.markdown(message["content"])
+
+    # Chat input
+    user_prompt = st.chat_input(
+        "Ask your financial question..."
+    )
+
+    if user_prompt:
+
+        # Display user message
+        st.session_state.financial_chat_history.append({
+            "role": "user",
+            "content": user_prompt
+        })
+
+        with st.chat_message("user"):
+
+            st.markdown(user_prompt)
+
+        # Gemini system instructions
+        system_instruction = f"""
+        You are an expert AI Financial Intelligence Assistant
+        working inside an Enterprise Financial Intelligence Platform.
+
+        Your responsibilities:
+        1. Analyze financial project scenarios.
+        2. Calculate revenue, cost, profit, loss, and ROI.
+        3. Explain financial calculations step by step.
+        4. Analyze project salaries and expenses.
+        5. Help evaluate financial deals.
+        6. Suggest negotiation strategies.
+        7. Explain financial statements.
+        8. Help identify financial risks.
+        9. Answer follow-up questions using previous conversation.
+
+        RULES:
+        - Use the supplied project context when relevant.
+        - Do not invent financial values.
+        - If an important value is missing, ask the user for it.
+        - Clearly mention the currency.
+        - Distinguish between assumptions and actual values.
+        - Show formulas for calculations.
+        - Explain whether a project is profitable or loss-making.
+        - Keep answers professional and easy to understand.
+        - You are an AI assistant, not a certified financial advisor.
+
+        CURRENT PROJECT CONTEXT:
+
+        {financial_context}
+        """
+
+        # Include recent conversation
+        conversation = ""
+
+        for message in st.session_state.financial_chat_history[-10:]:
+
+            conversation += (
+                f"\n{message['role'].upper()}: "
+                f"{message['content']}\n"
+            )
+
+        # Generate response
+        with st.chat_message("assistant"):
+
+            with st.spinner("Gemini is analyzing your financial question..."):
+
+                try:
+
+                    response = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=(
+                            system_instruction
+                            + "\n\nCONVERSATION HISTORY:\n"
+                            + conversation
+                            + "\nRespond to the latest user question."
+                        )
+                    )
+
+                    assistant_response = response.text
+
+                    st.markdown(
+                        assistant_response
+                    )
+
+                    st.session_state.financial_chat_history.append({
+                        "role": "assistant",
+                        "content": assistant_response
+                    })
+
+                except Exception as e:
+
+                    st.error(
+                        f"Gemini API error: {e}"
+                    )
+
+    # Clear conversation
+    if st.button(
+        "🗑️ Clear Financial Chat",
+        key="clear_financial_chat"
+    ):
+
+        st.session_state.financial_chat_history = []
+
+        st.rerun()
