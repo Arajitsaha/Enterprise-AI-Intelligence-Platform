@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from datetime import date
-from pathlib import Path
+from groq import Groq
 
 # --------------------------------------------------
 # AUTHENTICATION INTEGRATION
@@ -44,6 +44,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("💰 AI Financial Intelligence")
+
 st.caption(
     "Financial analysis • Project estimation • Deal judgment • Negotiation simulation"
 )
@@ -88,6 +89,12 @@ project_duration_months = st.sidebar.number_input(
     max_value=120,
     value=12
 )
+
+# --------------------------------------------------
+# EXCEL FINANCIAL CONTEXT
+# --------------------------------------------------
+
+uploaded_financial_context = ""
 
 # --------------------------------------------------
 # TABS
@@ -182,7 +189,8 @@ with tab2:
 
     uploaded_file = st.file_uploader(
         "Upload Balance Sheet / P&L / Cash Flow Excel",
-        type=["xlsx", "xls"]
+        type=["xlsx", "xls"],
+        key="financial_excel_upload"
     )
 
     if uploaded_file:
@@ -206,6 +214,11 @@ with tab2:
             st.dataframe(
                 df,
                 use_container_width=True
+            )
+
+            # Make Excel information available to the AI chat
+            uploaded_financial_context = df.head(100).to_string(
+                index=False
             )
 
             st.write("### Numerical Summary")
@@ -499,10 +512,6 @@ with tab4:
             "and review of the contract."
         )
 
-        # Activity logging removed temporarily.
-        # We will integrate the correct function from src.activity
-        # after checking its implementation.
-
 # ==================================================
 # TAB 5: NEGOTIATION SIMULATOR
 # ==================================================
@@ -649,12 +658,12 @@ with tab5:
     )
 
 # ==================================================
-# TAB 6: GEMINI AI FINANCIAL CHAT
+# TAB 6: GROQ AI FINANCIAL CHAT
 # ==================================================
 
 with tab6:
 
-    st.subheader("💬 Gemini AI Financial Assistant")
+    st.subheader("💬 Groq AI Financial Assistant")
 
     st.caption(
         "Ask questions about project revenue, salary, costs, "
@@ -663,26 +672,39 @@ with tab6:
 
     # Initialize chat history
     if "financial_chat_history" not in st.session_state:
+
         st.session_state.financial_chat_history = []
 
-    # Configure Gemini
+    # Load Groq API key
     try:
-        api_key = st.secrets["GEMINI_API_KEY"]
 
-        client = genai.Client(
-            api_key=api_key
+        groq_api_key = st.secrets.get(
+            "GROQ_API_KEY",
+            ""
         )
+
+        if not groq_api_key:
+
+            st.error(
+                "GROQ_API_KEY is missing. "
+                "Check your .streamlit/secrets.toml file."
+            )
+
+            st.stop()
+
+        groq_client = Groq(
+            api_key=groq_api_key
+            )
 
     except Exception as e:
 
         st.error(
-            "Gemini API key is missing or invalid. "
-            "Check your .streamlit/secrets.toml file."
+            f"Groq configuration error: {e}"
         )
 
         st.stop()
 
-    # Project context from existing estimator
+    # Financial project context
     financial_context = f"""
     PROJECT FINANCIAL CONTEXT
 
@@ -714,13 +736,17 @@ with tab6:
     Estimated Profit or Loss: {estimated_profit:,.2f} {reporting_currency}
     Estimated ROI: {roi:.2f}%
 
+    UPLOADED EXCEL FINANCIAL DATA:
+
+    {uploaded_financial_context if uploaded_financial_context else "No Excel financial statement has been uploaded."}
+
     PROFIT INTERPRETATION
 
-    If estimated profit is positive, the project is profitable.
-    If estimated profit is negative, the project is loss-making.
+    Positive profit means the project is profitable.
+    Negative profit means the project is loss-making.
     """
 
-    # Chat history display
+    # Display existing conversation
     for message in st.session_state.financial_chat_history:
 
         with st.chat_message(message["role"]):
@@ -729,12 +755,13 @@ with tab6:
 
     # Chat input
     user_prompt = st.chat_input(
-        "Ask your financial question..."
+        "Ask your financial question...",
+        key="groq_financial_chat_input"
     )
 
     if user_prompt:
 
-        # Display user message
+        # Add user message
         st.session_state.financial_chat_history.append({
             "role": "user",
             "content": user_prompt
@@ -744,66 +771,77 @@ with tab6:
 
             st.markdown(user_prompt)
 
-        # Gemini system instructions
         system_instruction = f"""
         You are an expert AI Financial Intelligence Assistant
-        working inside an Enterprise Financial Intelligence Platform.
+        inside an Enterprise Financial Intelligence Platform.
 
-        Your responsibilities:
+        RESPONSIBILITIES:
+
         1. Analyze financial project scenarios.
-        2. Calculate revenue, cost, profit, loss, and ROI.
-        3. Explain financial calculations step by step.
-        4. Analyze project salaries and expenses.
+        2. Calculate revenue, costs, profit, loss, and ROI.
+        3. Explain calculations step by step.
+        4. Analyze developer salaries, tester salaries, and expenses.
         5. Help evaluate financial deals.
         6. Suggest negotiation strategies.
         7. Explain financial statements.
-        8. Help identify financial risks.
-        9. Answer follow-up questions using previous conversation.
+        8. Identify financial risks.
+        9. Answer follow-up questions using conversation history.
 
         RULES:
-        - Use the supplied project context when relevant.
+
+        - Use the supplied financial project context when relevant.
         - Do not invent financial values.
-        - If an important value is missing, ask the user for it.
-        - Clearly mention the currency.
-        - Distinguish between assumptions and actual values.
-        - Show formulas for calculations.
+        - Ask for missing values when required.
+        - Clearly mention the reporting currency.
+        - Distinguish assumptions from actual data.
+        - Show formulas when performing calculations.
         - Explain whether a project is profitable or loss-making.
-        - Keep answers professional and easy to understand.
+        - Be professional and easy to understand.
+        - Do not reveal API keys or secrets.
         - You are an AI assistant, not a certified financial advisor.
 
-        CURRENT PROJECT CONTEXT:
+        FINANCIAL PROJECT CONTEXT:
 
         {financial_context}
         """
 
-        # Include recent conversation
-        conversation = ""
+        # Prepare messages for Groq
+        messages = [
+            {
+                "role": "system",
+                "content": system_instruction
+            }
+        ]
 
-        for message in st.session_state.financial_chat_history[-10:]:
-
-            conversation += (
-                f"\n{message['role'].upper()}: "
-                f"{message['content']}\n"
-            )
+        # Include conversation history
+        messages.extend(
+            st.session_state.financial_chat_history[-10:]
+        )
 
         # Generate response
         with st.chat_message("assistant"):
 
-            with st.spinner("Gemini is analyzing your financial question..."):
+            with st.spinner(
+                "Groq AI is analyzing your financial question..."
+            ):
 
                 try:
 
-                    response = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=(
-                            system_instruction
-                            + "\n\nCONVERSATION HISTORY:\n"
-                            + conversation
-                            + "\nRespond to the latest user question."
-                        )
+                    response = groq_client.chat.completions.create(
+                        model="openai/gpt-oss-20b",
+                        messages=messages
                     )
 
-                    assistant_response = response.text
+                    assistant_response = (
+                        response.choices[0].message.content
+                    )
+
+                    if not assistant_response:
+
+                        assistant_response = (
+                            "The AI did not return a response. "
+                            "Please try asking again."
+                        )
 
                     st.markdown(
                         assistant_response
@@ -817,7 +855,7 @@ with tab6:
                 except Exception as e:
 
                     st.error(
-                        f"Gemini API error: {e}"
+                        f"Groq API request failed: {e}"
                     )
 
     # Clear conversation
