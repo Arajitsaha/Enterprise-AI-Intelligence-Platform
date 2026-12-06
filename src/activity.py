@@ -78,18 +78,18 @@ def summary(user_id) -> dict:
     with connect() as conn:
         row = conn.execute(
             """SELECT
-                 COALESCE(SUM(kind='document' AND status='ok'), 0)  AS docs,
-                 COALESCE(SUM(kind='ai_query'), 0)                  AS queries,
-                 COALESCE(SUM(kind='ai_query' AND status='ok'), 0)  AS ok_queries,
-                 COALESCE(SUM(action='resume_generated' AND status='ok'), 0) AS resumes,
+                 COALESCE(SUM(CASE WHEN kind='document' AND status='ok' THEN 1 ELSE 0 END), 0) AS docs,
+                 COALESCE(SUM(CASE WHEN kind='ai_query' THEN 1 ELSE 0 END), 0) AS queries,
+                 COALESCE(SUM(CASE WHEN kind='ai_query' AND status='ok' THEN 1 ELSE 0 END), 0) AS ok_queries,
+                 COALESCE(SUM(CASE WHEN action='resume_generated' AND status='ok' THEN 1 ELSE 0 END), 0) AS resumes,
                  AVG(CASE WHEN kind='ai_query' AND status='ok' THEN duration_ms END) AS avg_ms,
                  MAX(CASE WHEN kind='ai_query' THEN ts END) AS last_ts
                FROM activity WHERE user_id=?""", (user_id,)).fetchone()
-    queries = row["queries"]
+    queries = int(row["queries"])
     return {
-        "documents": row["docs"], "queries": queries, "resumes": row["resumes"],
-        "success_rate": (row["ok_queries"] / queries * 100) if queries else None,
-        "avg_seconds": (row["avg_ms"] / 1000) if row["avg_ms"] else None,
+        "documents": int(row["docs"]), "queries": queries, "resumes": int(row["resumes"]),
+        "success_rate": (int(row["ok_queries"]) / queries * 100) if queries else None,
+        "avg_seconds": (float(row["avg_ms"]) / 1000) if row["avg_ms"] else None,
         "last_used": row["last_ts"],
     }
 
@@ -97,7 +97,7 @@ def summary(user_id) -> dict:
 def usage_by_module(user_id) -> list:
     init_db()
     with connect() as conn:
-        rows = conn.execute("SELECT module, COUNT(*) n FROM activity WHERE user_id=? AND kind='ai_query' "
+        rows = conn.execute("SELECT module, COUNT(*) AS n FROM activity WHERE user_id=? AND kind='ai_query' "
                             "GROUP BY module ORDER BY n DESC", (user_id,)).fetchall()
     return [(r["module"], r["n"]) for r in rows]
 
@@ -105,7 +105,7 @@ def usage_by_module(user_id) -> list:
 def document_types(user_id) -> list:
     init_db()
     with connect() as conn:
-        rows = conn.execute("SELECT COALESCE(doc_type,'OTHER') t, COUNT(*) n FROM activity "
+        rows = conn.execute("SELECT COALESCE(doc_type,'OTHER') AS t, COUNT(*) AS n FROM activity "
                             "WHERE user_id=? AND kind='document' AND status='ok' GROUP BY t ORDER BY n DESC",
                             (user_id,)).fetchall()
     return [(r["t"], r["n"]) for r in rows]

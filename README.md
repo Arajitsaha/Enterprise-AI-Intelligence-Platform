@@ -78,3 +78,8 @@ Before public use, add authentication, authorization, rate limiting, upload size
 - No SMTP yet? Set `AUTH_DEV_SHOW_CODES=true` to show codes on screen (local testing only).
 - Previously indexed PDFs have no owner and won't appear for any user: delete `vector_db/` and re-upload.
 - The FastAPI service (`api/main.py`) is still unauthenticated: do not expose it publicly.
+
+### Persistent accounts on Streamlit Cloud
+Streamlit Cloud's disk is temporary, so SQLite data is lost on restart. Create a free Postgres database (e.g. neon.tech),
+copy its connection string and add `DATABASE_URL = "postgresql://...?sslmode=require"` to the app's Secrets.
+Tables are created automatically. Indexed PDFs (ChromaDB) are still stored on the temporary disk and must be re-uploaded after a restart.

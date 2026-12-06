@@ -217,10 +217,9 @@ def register_user(name: str, email: str, password: str, confirm: str) -> dict:
             conn.execute("UPDATE users SET name=?, password_hash=?, is_verified=? WHERE id=?",
                          (name, pw_hash, 0 if verify_needed else 1, user_id))
         else:
-            cur = conn.execute(
+            user_id = conn.insert_id(
                 "INSERT INTO users (email, name, password_hash, is_verified, created_at) VALUES (?,?,?,?,?)",
                 (email, name, pw_hash, 0 if verify_needed else 1, _iso(_now())))
-            user_id = cur.lastrowid
     if not verify_needed:
         return {"email": email, "dev_code": None, "verified": True}
     return {"email": email, "dev_code": _issue_and_send(user_id, email, name, "verify"), "verified": False}

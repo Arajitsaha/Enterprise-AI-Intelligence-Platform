@@ -1,47 +1,10 @@
 import json
 import os
 import re
-import httpx
-import streamlit as st
-
-MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-
-def _proxy_config():
-    url = os.getenv("OLLAMA_PROXY_URL")
-    token = (os.getenv("OLLAMA_PROXY_TOKEN") or "").strip() or None
-    try:
-        url = url or st.secrets.get("OLLAMA_PROXY_URL")
-        token = token or st.secrets.get("OLLAMA_PROXY_TOKEN")
-    except Exception:
-        pass
-    return url, token
+from src import llm
 
 def _call_model(messages):
-    proxy_url, proxy_token = _proxy_config()
-
-    if proxy_url and proxy_token:
-        response = httpx.post(
-            f"{proxy_url.rstrip('/')}/api/chat",
-            headers={"Authorization": f"Bearer {proxy_token}", "ngrok-skip-browser-warning": "true"},
-            json={
-                "model": MODEL,
-                "messages": messages,
-                "stream": False,
-                "options": {"temperature": 0.2},
-            },
-            timeout=180.0,
-        )
-        response.raise_for_status()
-        return response.json()["message"]["content"]
-
-    # Local development fallback
-    import ollama
-    result = ollama.chat(
-        model=MODEL,
-        messages=messages,
-        options={"temperature": 0.2},
-    )
-    return result["message"]["content"]
+    return llm.chat(messages, temperature=0.2)
 
 def _extract_json(text):
     text = text.strip()

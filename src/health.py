@@ -3,6 +3,7 @@ import time
 
 import httpx
 
+from src import llm
 from src.config import get_setting
 
 _cache = {"at": 0.0, "ttl": 0.0, "value": (False, "Not checked")}
@@ -36,7 +37,9 @@ def agent_status() -> tuple:
     if time.time() - _cache["at"] < _cache["ttl"]:
         return _cache["value"]
     url, token = get_setting("OLLAMA_PROXY_URL"), get_setting("OLLAMA_PROXY_TOKEN")
-    if url and token:
+    if llm.provider() == "gemini":
+        value = llm.status()
+    elif url and token:
         value = _check_proxy(url, token)
     else:
         try:
