@@ -13,8 +13,9 @@ python-docx
 python-pptx
 reportlab
 httpx
-plotly>=5.24
 pandas
 tzdata
 psycopg[binary,pool]>=3.2
 httpx
+pandas>=2.2
+openpyxl>=3.1
