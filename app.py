@@ -102,6 +102,17 @@ with b:
         st.page_link("pages/2_Document_Workspace.py", label="Open Document Workspace →", icon="📄", **stretch(st.page_link))
     st.write("")
     with st.container(key="card_m4"):
+        st.markdown("### 💰 AI Financial Intelligence")
+        st.write("Analyze balance sheets, estimate project costs and profit, assess inflation and currency risk, and simulate deal negotiations.")
+        st.page_link(
+            "pages/4_AI_Financial_Intelligence.py",
+            label="Open Financial Intelligence →",
+            icon="💰",
+            **stretch(st.page_link)
+        )
+
+    st.write("")
+    with st.container(key="card_m5"):
         st.markdown("### 🗂️ Knowledge Base")
         if names:
             for n in names:
